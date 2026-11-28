@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Circuit Velocity — 2D Top-View Racing</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1 class="brand-title">Circuit Velocity</h1>
+          <p class="brand-subtitle">Deterministic 2D Top-View Racing Lab</p>
+        </div>
+        <span id="status-badge" class="status-badge status-ready">READY</span>
+      </div>
+
+      <div class="toolbar-controls">
+        <label class="field-group" for="track-select">
+          <span class="field-label">Circuit</span>
+          <select id="track-select" class="select-control">
+            <option value="circuit">Grand Prix Circuit</option>
+            <option value="circle">Circular Ring</option>
+            <option value="oval">Speedway Oval</option>
+          </select>
+        </label>
+
+        <label class="field-group" for="mode-select">
+          <span class="field-label">Mode</span>
+          <select id="mode-select" class="select-control">
+            <option value="1-lap">1-Lap Time Trial</option>
+            <option value="3-lap">3-Lap Race</option>
+            <option value="endless">Endless Best-Lap</option>
+          </select>
+        </label>
+
+        <button type="button" id="sensors-btn" class="btn btn-secondary" aria-pressed="false">
+          Sensors (V)
+        </button>
+        <button type="button" id="reset-btn" class="btn btn-primary">
+          Restart (R)
+        </button>
+      </div>
+    </header>
+
+    <section class="telemetry-bar" aria-label="Live Race Telemetry">
+      <div class="metric-card">
+        <span class="metric-label">Current Lap</span>
+        <span id="hud-lap-time" class="metric-value mono">00.000s</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Total Time</span>
+        <span id="hud-total-time" class="metric-value mono">00.000s</span>
+      </div>
+      <div class="metric-card metric-highlight">
+        <span class="metric-label">Best Solve / Lap</span>
+        <span id="hud-best-time" class="metric-value mono">--</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Speed</span>
+        <span id="hud-speed" class="metric-value mono">0 km/h</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Progress</span>
+        <span id="hud-progress" class="metric-value mono">Lap 1/1 · 0%</span>
+      </div>
+      <div class="metric-card">
+        <span class="metric-label">Traction</span>
+        <span id="hud-traction" class="metric-value traction-grip">GRIP</span>
+      </div>
+    </section>
+
+    <main class="stage-wrapper">
+      <div class="canvas-frame">
+        <canvas
+          id="race-canvas"
+          width="1100"
+          height="720"
+          aria-label="Top-down 2D racing circuit canvas"
+        ></canvas>
+
+        <div id="launch-banner" class="launch-banner">
+          Press <kbd>W</kbd> or <kbd>↑</kbd> to Launch — Avoid Inner &amp; Outer Curbs!
+        </div>
+      </div>
+      <p id="sr-status" class="sr-only" aria-live="polite"></p>
+    </main>
+
+    <footer class="controls-dock" aria-label="Driving Controls">
+      <div class="control-pads">
+        <button type="button" class="control-pad" data-control="turnLeft">
+          <span class="pad-key">A / ←</span>
+          <span class="pad-name">Turn Left</span>
+        </button>
+        <button type="button" class="control-pad pad-brake" data-control="brake">
+          <span class="pad-key">S / ↓</span>
+          <span class="pad-name">Brake</span>
+        </button>
+        <button type="button" class="control-pad pad-accel" data-control="accelerate">
+          <span class="pad-key">W / ↑</span>
+          <span class="pad-name">Accelerate</span>
+        </button>
+        <button type="button" class="control-pad" data-control="turnRight">
+          <span class="pad-key">D / →</span>
+          <span class="pad-name">Turn Right</span>
+        </button>
+      </div>
+      <p id="track-hint" class="track-hint">
+        Grand Prix Circuit: Brake before the hairpin and infield S-bend to keep traction and clip the apex.
+      </p>
+    </footer>
+  </div>
+
+  <dialog id="result-dialog" aria-labelledby="result-title">
+    <div class="dialog-body">
+      <span id="result-badge" class="result-badge">SOLVED</span>
+      <h1 id="result-title" class="dialog-title">Circuit Solved!</h1>
+      <p id="result-subtitle" class="dialog-subtitle">Clean run completed without wall contact.</p>
+
+      <dl class="result-stats">
+        <div class="stat-row">
+          <dt id="stat-primary-label">Solve Time</dt>
+          <dd id="stat-primary-value" class="mono">00.000s</dd>
+        </div>
+        <div class="stat-row">
+          <dt>Best Record</dt>
+          <dd id="stat-best-value" class="mono">--</dd>
+        </div>
+        <div class="stat-row">
+          <dt>Progress Reached</dt>
+          <dd id="stat-progress-value" class="mono">100%</dd>
+        </div>
+      </dl>
+
+      <form method="dialog" class="dialog-actions">
+        <button value="inspect" class="btn btn-secondary">Inspect Track (Esc)</button>
+        <button value="retry" id="dialog-retry-btn" class="btn btn-primary" autofocus>
+          Race Again (R)
+        </button>
+      </form>
+    </div>
+  </dialog>
+
+  <script type="module" nonce="{{CSP_NONCE}}" src="/js/main.js"></script>
+</body>
+</html>

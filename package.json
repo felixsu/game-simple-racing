@@ -1,0 +1,14 @@
+{
+  "name": "game-simple-racing",
+  "version": "1.0.0",
+  "description": "2D top-view circuit racing game with deterministic headless-ready physics engine",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
