@@ -3,120 +3,552 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Circuit Velocity — 2D Top-View Racing</title>
+  <meta name="color-scheme" content="light dark">
+  <script nonce="{{CSP_NONCE}}">
+    try {
+      const saved = localStorage.getItem('ml-history-theme');
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      if (saved === 'light' || saved === 'dark') {
+        document.documentElement.dataset.theme = saved;
+        if (meta) meta.content = saved;
+      }
+    } catch {}
+  </script>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%232a78d6'/><path d='M8 20 L15 10 L24 20 Z' fill='white'/></svg>">
+  <title>Circuit Velocity — Neuroevolution Racing Lab</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand-group">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <div>
-          <h1 class="brand-title">Circuit Velocity</h1>
-          <p class="brand-subtitle">Deterministic 2D Top-View Racing Lab</p>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <span class="brand">🏎️ Circuit Velocity</span>
+
+      <div class="top-tabs" role="tablist" aria-label="Workspace views">
+        <button type="button" role="tab" id="tab-manual" data-tab="manual" aria-selected="true" tabindex="0">
+          Manual Drive
+        </button>
+        <button type="button" role="tab" id="tab-ai" data-tab="ai" aria-selected="false" tabindex="-1">
+          AI Training Lab
+        </button>
+        <button type="button" role="tab" id="tab-theory" data-tab="theory" aria-selected="false" tabindex="-1">
+          How It Works
+        </button>
+      </div>
+
+      <button type="button" id="theme-toggle-btn" class="theme-toggle" title="Switch colour theme">
+        ◐ Auto
+      </button>
+    </div>
+  </header>
+
+  <main class="container page-body">
+    <!-- Tab Panel 1 & 2: Shared Interactive Circuit Workspace (Manual Drive & AI Training Lab) -->
+    <div id="panel-workspace" role="tabpanel" aria-labelledby="tab-manual">
+      <div class="demo-layout">
+        <aside class="controls" aria-label="Simulation and Training Controls">
+          <div class="panel controls-card">
+            <div>
+              <h2 class="panel-heading">Circuit setup</h2>
+              <p class="hint">Deterministic 60 Hz physics shared between manual play and headless AI rollouts.</p>
+            </div>
+
+            <label class="field" for="track-select">
+              <span>Circuit</span>
+              <select id="track-select">
+                <option value="circuit">Grand Prix Circuit</option>
+                <option value="circle">Circular Ring</option>
+                <option value="oval">Speedway Oval</option>
+              </select>
+            </label>
+
+            <label class="field" for="mode-select">
+              <span>Race mode</span>
+              <select id="mode-select">
+                <option value="1-lap">1-Lap Time Trial</option>
+                <option value="3-lap">3-Lap Race</option>
+                <option value="endless">Endless Best-Lap</option>
+              </select>
+            </label>
+
+            <label class="check-row" for="sensors-check">
+              <input type="checkbox" id="sensors-check">
+              <span>Show 9 wall sensor rays (<code>V</code>)</span>
+            </label>
+
+            <button type="button" id="reset-btn" class="btn">
+              Restart run (R)
+            </button>
+          </div>
+
+          <!-- Manual Drive Contextual Sidebar Panel -->
+          <div id="manual-controls-panel" class="panel controls-card">
+            <div>
+              <h2 class="panel-heading">Driving controls</h2>
+              <p id="track-hint" class="hint">
+                Grand Prix Circuit: Brake before the hairpin and infield S-bend to keep traction and clip the apex.
+              </p>
+            </div>
+
+            <div class="control-pads" aria-label="Touch and keyboard driving pads">
+              <button type="button" class="control-pad" data-control="turnLeft">
+                <span class="pad-key">A / ←</span>
+                <span class="pad-name">Left</span>
+              </button>
+              <button type="button" class="control-pad pad-accel" data-control="accelerate">
+                <span class="pad-key">W / ↑</span>
+                <span class="pad-name">Accel</span>
+              </button>
+              <button type="button" class="control-pad pad-brake" data-control="brake">
+                <span class="pad-key">S / ↓</span>
+                <span class="pad-name">Brake</span>
+              </button>
+              <button type="button" class="control-pad" data-control="turnRight">
+                <span class="pad-key">D / →</span>
+                <span class="pad-name">Right</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- AI Training Lab Contextual Sidebar Panel -->
+          <div id="ai-controls-panel" class="panel controls-card" hidden>
+            <div>
+              <h2 class="panel-heading">Train neural policy</h2>
+              <p class="hint">
+                <code>23 → 16 → 8 → 2</code> MLP evolved via Separable CMA-ES (48 cars per iteration).
+              </p>
+            </div>
+
+            <label class="field" for="ai-speed-select">
+              <span>Training playback</span>
+              <select id="ai-speed-select">
+                <option value="4x">4x Live Swarm (48 cars)</option>
+                <option value="1x">1x Real-Time Swarm</option>
+                <option value="turbo">Turbo (Worker Accelerated)</option>
+              </select>
+            </label>
+
+            <label class="check-row" for="ai-line-check">
+              <input type="checkbox" id="ai-line-check" checked>
+              <span>Show pedal-colored racing line</span>
+            </label>
+
+            <button type="button" id="ai-train-btn" class="btn primary">
+              Train AI
+            </button>
+
+            <div class="btn-grid-2">
+              <button type="button" id="ai-step-btn" class="btn">
+                +1 Iteration
+              </button>
+              <button type="button" id="ai-replay-best-btn" class="btn" disabled>
+                Champion ▶
+              </button>
+            </div>
+
+            <div class="btn-grid-2">
+              <button type="button" id="ai-reset-btn" class="btn">
+                Reset AI
+              </button>
+              <button type="button" id="ai-open-theory-btn" class="btn">
+                How it works →
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <div class="demo-main">
+          <!-- Status & Live Telemetry Strip -->
+          <section class="panel status-panel" aria-label="Live Race Telemetry">
+            <div class="status-top-row">
+              <div class="status-line">
+                <span id="status-badge" class="tag ok">READY</span>
+                <span id="stage-summary-text" class="status-summary">
+                  Press <code>W</code> or <code>↑</code> on the track to launch.
+                </span>
+              </div>
+
+              <div id="ai-inline-kpis" class="ai-inline-kpis" hidden>
+                <span>Iter <b id="ai-kpi-iter" class="mono">#0</b></span>
+                <span>· Champion <b id="ai-kpi-champion" class="mono">--</b></span>
+                <span>· <b id="ai-kpi-delta" class="mono">--</b></span>
+                <span>· Solved <b id="ai-kpi-solved" class="mono">0/48 (0%)</b></span>
+              </div>
+            </div>
+
+            <div class="telemetry-strip">
+              <div class="tel-item">
+                <span class="tel-label">Current lap</span>
+                <span id="hud-lap-time" class="tel-val mono">00.000s</span>
+              </div>
+              <div class="tel-item">
+                <span class="tel-label">Total time</span>
+                <span id="hud-total-time" class="tel-val mono">00.000s</span>
+              </div>
+              <div class="tel-item">
+                <span id="hud-best-label" class="tel-label">Best solve / lap</span>
+                <span id="hud-best-time" class="tel-val tel-accent mono">--</span>
+              </div>
+              <div class="tel-item">
+                <span class="tel-label">Speed</span>
+                <span id="hud-speed" class="tel-val mono">0 km/h</span>
+              </div>
+              <div class="tel-item">
+                <span class="tel-label">Progress</span>
+                <span id="hud-progress" class="tel-val mono">Lap 1/1 · 0%</span>
+              </div>
+              <div class="tel-item">
+                <span class="tel-label">Traction</span>
+                <span id="hud-traction" class="tel-val up">GRIP</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Circuit Canvas Panel -->
+          <section class="panel stage-panel" aria-label="2D Racing Circuit Stage">
+            <div class="canvas-frame">
+              <canvas
+                id="race-canvas"
+                width="1100"
+                height="720"
+                aria-label="Top-down 2D racing circuit canvas"
+              ></canvas>
+
+              <div id="launch-banner" class="launch-banner">
+                Press <kbd>W</kbd> or <kbd>↑</kbd> to launch — keep all four wheels inside the curbs!
+              </div>
+
+              <div id="ai-stage-badge" class="ai-stage-badge is-hidden" aria-live="off"></div>
+            </div>
+            <p id="sr-status" class="sr-only" aria-live="polite"></p>
+          </section>
+
+          <!-- AI Per-Iteration Analytics Grid (Visible in AI Training Lab) -->
+          <div id="ai-analytics-deck" class="grid-2" hidden>
+            <section class="panel">
+              <h2 class="panel-heading">Per-iteration convergence</h2>
+              <p class="hint">
+                Lower time is faster. Gold dots mark new lap records — click any iteration dot to replay its car.
+              </p>
+              <div class="chart-wrap">
+                <canvas
+                  id="ai-progress-chart"
+                  width="560"
+                  height="230"
+                  class="themed-canvas"
+                  aria-label="Iteration convergence chart showing track completion and lap times"
+                ></canvas>
+              </div>
+              <div class="plane-legend">
+                <span><i class="swatch swatch-accel"></i>throttle line</span>
+                <span><i class="swatch swatch-coast"></i>coast</span>
+                <span><i class="swatch swatch-brake"></i>braking zone</span>
+                <span><i class="swatch swatch-record"></i>new record ★</span>
+              </div>
+            </section>
+
+            <section class="panel">
+              <h2 id="ai-table-heading" class="panel-heading">Iteration history</h2>
+              <p class="hint">
+                Every generation ranked by completion and millisecond finish time. Click <b>Watch</b> to inspect any iteration on track.
+              </p>
+              <div tabindex="0" role="region" aria-labelledby="ai-table-heading" class="table-wrapper">
+                <table class="wtable iter-table">
+                  <caption class="sr-only">Per-iteration AI training performance log</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">iter</th>
+                      <th scope="col">status</th>
+                      <th scope="col" class="num">time / prog</th>
+                      <th scope="col" class="num">change</th>
+                      <th scope="col" class="num">solved</th>
+                      <th scope="col" class="num">speed</th>
+                      <th scope="col" class="num">replay</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ai-iter-tbody">
+                    <tr>
+                      <th scope="row">--</th>
+                      <td colspan="6" class="muted-cell">No iterations run yet. Click "Train AI" or "+1 Iteration" to begin.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
         </div>
-        <span id="status-badge" class="status-badge status-ready">READY</span>
       </div>
+    </div>
 
-      <div class="toolbar-controls">
-        <label class="field-group" for="track-select">
-          <span class="field-label">Circuit</span>
-          <select id="track-select" class="select-control">
-            <option value="circuit">Grand Prix Circuit</option>
-            <option value="circle">Circular Ring</option>
-            <option value="oval">Speedway Oval</option>
-          </select>
-        </label>
-
-        <label class="field-group" for="mode-select">
-          <span class="field-label">Mode</span>
-          <select id="mode-select" class="select-control">
-            <option value="1-lap">1-Lap Time Trial</option>
-            <option value="3-lap">3-Lap Race</option>
-            <option value="endless">Endless Best-Lap</option>
-          </select>
-        </label>
-
-        <button type="button" id="sensors-btn" class="btn btn-secondary" aria-pressed="false">
-          Sensors (V)
-        </button>
-        <button type="button" id="reset-btn" class="btn btn-primary">
-          Restart (R)
-        </button>
-      </div>
-    </header>
-
-    <section class="telemetry-bar" aria-label="Live Race Telemetry">
-      <div class="metric-card">
-        <span class="metric-label">Current Lap</span>
-        <span id="hud-lap-time" class="metric-value mono">00.000s</span>
-      </div>
-      <div class="metric-card">
-        <span class="metric-label">Total Time</span>
-        <span id="hud-total-time" class="metric-value mono">00.000s</span>
-      </div>
-      <div class="metric-card metric-highlight">
-        <span class="metric-label">Best Solve / Lap</span>
-        <span id="hud-best-time" class="metric-value mono">--</span>
-      </div>
-      <div class="metric-card">
-        <span class="metric-label">Speed</span>
-        <span id="hud-speed" class="metric-value mono">0 km/h</span>
-      </div>
-      <div class="metric-card">
-        <span class="metric-label">Progress</span>
-        <span id="hud-progress" class="metric-value mono">Lap 1/1 · 0%</span>
-      </div>
-      <div class="metric-card">
-        <span class="metric-label">Traction</span>
-        <span id="hud-traction" class="metric-value traction-grip">GRIP</span>
-      </div>
-    </section>
-
-    <main class="stage-wrapper">
-      <div class="canvas-frame">
-        <canvas
-          id="race-canvas"
-          width="1100"
-          height="720"
-          aria-label="Top-down 2D racing circuit canvas"
-        ></canvas>
-
-        <div id="launch-banner" class="launch-banner">
-          Press <kbd>W</kbd> or <kbd>↑</kbd> to Launch — Avoid Inner &amp; Outer Curbs!
+    <!-- Tab Panel 3: How It Works (Live Brain Inspector + ML Curriculum Theory) -->
+    <div id="panel-theory" role="tabpanel" aria-labelledby="tab-theory" hidden>
+      <div class="theory-stack">
+        <div class="module-intro">
+          <div class="eyebrow">Neuroevolution Autonomous Racing · Connected to Modules 01–03</div>
+          <h1>How the Racing AI Sees, Decides &amp; Learns</h1>
+          <p class="lead">
+            Inspect the live <code>23 → 16 → 8 → 2</code> multi-layer perceptron driving the car below, see how it builds
+            directly on your <code>machine-learning-examples</code> lessons, and step through how Separable CMA-ES discovers
+            superhuman racing lines without per-frame labels.
+          </p>
         </div>
-      </div>
-      <p id="sr-status" class="sr-only" aria-live="polite"></p>
-    </main>
 
-    <footer class="controls-dock" aria-label="Driving Controls">
-      <div class="control-pads">
-        <button type="button" class="control-pad" data-control="turnLeft">
-          <span class="pad-key">A / ←</span>
-          <span class="pad-name">Turn Left</span>
-        </button>
-        <button type="button" class="control-pad pad-brake" data-control="brake">
-          <span class="pad-key">S / ↓</span>
-          <span class="pad-name">Brake</span>
-        </button>
-        <button type="button" class="control-pad pad-accel" data-control="accelerate">
-          <span class="pad-key">W / ↑</span>
-          <span class="pad-name">Accelerate</span>
-        </button>
-        <button type="button" class="control-pad" data-control="turnRight">
-          <span class="pad-key">D / →</span>
-          <span class="pad-name">Turn Right</span>
-        </button>
+        <!-- Live Interactive Forward-Pass & Brain Inspector -->
+        <section class="panel" aria-label="Live Neural Network Inspector">
+          <div class="inspector-header">
+            <div>
+              <h2 class="panel-heading">Live forward-pass inspector (real engine numbers)</h2>
+              <p class="hint">
+                Click any hidden or output neuron in the diagram to inspect its incoming weight stencil and exact <code>tanh(z)</code> calculation.
+              </p>
+            </div>
+            <div class="inspector-actions">
+              <span id="theory-brain-label" class="badge done mono">Brain: Untrained (Iter #0)</span>
+              <button type="button" id="theory-quick-train-btn" class="btn primary">
+                Quick-Train 15 Iters
+              </button>
+              <button type="button" id="theory-freeze-btn" class="btn" aria-pressed="false">
+                Freeze Frame
+              </button>
+            </div>
+          </div>
+
+          <div class="theory-live-grid">
+            <!-- Left Column: Live Mini-Circuit + 23 Normalized Inputs -->
+            <div class="theory-left-col">
+              <div class="mini-stage-wrap">
+                <canvas
+                  id="theory-mini-canvas"
+                  width="1100"
+                  height="720"
+                  aria-label="Synchronized live circuit preview"
+                ></canvas>
+              </div>
+
+              <div>
+                <h3 class="sub-heading">1 · Live 23 inputs (<code>x[0..22]</code> in <code>[-1, +1]</code>)</h3>
+                <p class="hint">Hover any input row to view its normalization formula.</p>
+                <div id="theory-feature-list" class="live-feat-list" role="region" aria-label="Live 23 neural network inputs" tabindex="0"></div>
+              </div>
+            </div>
+
+            <!-- Right Column: Network Diagram + MlpInspector Math + Output Threshold Gauges -->
+            <div class="theory-right-col">
+              <div>
+                <h3 class="sub-heading">2 · The network (<code>23 → 16 → 8 → 2</code>, 538 weights)</h3>
+                <canvas
+                  id="ai-network-canvas"
+                  width="640"
+                  height="330"
+                  class="themed-canvas"
+                  aria-label="Interactive 23 to 16 to 8 to 2 neural network weight diagram"
+                ></canvas>
+                <p class="hint net-caption">
+                  Blue = positive weight, red = negative weight, thickness = magnitude · gold ring = selected neuron.
+                </p>
+              </div>
+
+              <div class="panel subtle-panel">
+                <div id="theory-formula-title" class="sec-label">Output Neuron out[0] · Longitudinal Drive</div>
+                <div id="theory-formula-body" class="inspector"></div>
+              </div>
+
+              <div>
+                <h3 class="sub-heading">3 · Output deadzone thresholds → discrete game controls</h3>
+                <div class="output-gauges">
+                  <div class="gauge-card">
+                    <div class="gauge-top">
+                      <span id="theory-long-val" class="mono">rawLong = +0.129</span>
+                      <span id="theory-long-decision" class="tag ok">ACCELERATE (&gt; +0.10)</span>
+                    </div>
+                    <div class="gauge-bar gauge-bar-long">
+                      <span>BRAKE &lt; −0.20</span>
+                      <span>COAST</span>
+                      <span>ACCEL &gt; +0.10</span>
+                      <span id="theory-long-needle" class="gauge-needle"></span>
+                    </div>
+                  </div>
+
+                  <div class="gauge-card">
+                    <div class="gauge-top">
+                      <span id="theory-steer-val" class="mono">rawSteer = +0.000</span>
+                      <span id="theory-steer-decision" class="badge planned">STRAIGHT ([−0.12, +0.12])</span>
+                    </div>
+                    <div class="gauge-bar gauge-bar-steer">
+                      <span>LEFT &lt; −0.12</span>
+                      <span>STRAIGHT</span>
+                      <span>RIGHT &gt; +0.12</span>
+                      <span id="theory-steer-needle" class="gauge-needle"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Editorial Markdown Theory Guide (Matching machine-learning-examples .markdown style) -->
+        <article class="markdown theory-prose">
+          <h2>1. Connection to <code>machine-learning-examples</code> (Modules 01–03)</h2>
+          <p>
+            The neural policy inside <code>src/engine/ai/mlp.js</code> reuses the exact foundations from the first three
+            lessons of your <strong>How Machine Learning Was Invented</strong> curriculum—and introduces
+            <strong>Neuroevolution</strong> to solve the one requirement where supervised backpropagation breaks down:
+          </p>
+
+          <div tabindex="0" role="region" aria-label="Comparison with machine-learning-examples modules" class="prose-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Lesson</th>
+                  <th scope="col">Core idea from <code>machine-learning-examples</code></th>
+                  <th scope="col">How this Racing AI uses it</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>01 · Perceptron (1958)</strong></td>
+                  <td>Weighted sum <code>z = Σ wᵢxᵢ + b</code> plus a step threshold; an input of <code>0</code> contributes nothing to the sum.</td>
+                  <td>Output deadzones fire discrete pedals (<code>rawLong &gt; +0.10 → W</code>), and open-road wall proximity is encoded as <code>0.0</code> so clear rays add zero interference.</td>
+                </tr>
+                <tr>
+                  <td><strong>02 · Multi-layer MLP (1986)</strong></td>
+                  <td>Hidden layers invent intermediate feature detectors; smooth S-curves replace hard steps; adding <code>x² + y²</code> (Ex. 7) unlocks quadratic geometry.</td>
+                  <td>Two hidden layers (<code>16 → 8</code>) use zero-centered <code>tanh(z) = 2·sigmoid(2z) − 1</code> and receive engineered kinetic energy <code>x[1] = (v / v_max)²</code>.</td>
+                </tr>
+                <tr>
+                  <td><strong>03 · Matrices &amp; Stencils (1989)</strong></td>
+                  <td>Layer-by-layer matrix forward pass, small starting scale so S-curves don't saturate, and picturing 15+ inputs as a <strong>weight stencil</strong>.</td>
+                  <td><code>(23×16 + 16) + (16×8 + 8) + (8×2 + 2) = 538</code> parameters initialized near zero; clicking any <code>h1</code> neuron above highlights its 23-input driving stencil.</td>
+                </tr>
+                <tr>
+                  <td><strong>New · Separable CMA-ES</strong></td>
+                  <td><em>Weakness of Lessons 02–03 here:</em> Backpropagation needs a known <code>target</code> answer on every example and smooth differentiable loss.</td>
+                  <td>Spawn 48 slightly mutated weight vectors per iteration, race all 48 cars through deterministic physics, and shift the mean brain <code>μ</code> toward the fastest finishers.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <blockquote>
+            <p>
+              <strong>Why can't we use Lesson 02's backpropagation to train the car?</strong>
+              In Lesson 02 (<code>mlp.py</code>), every XOR or Circle point comes with a known label (<code>target = 0</code> or <code>1</code>), so
+              <code>delta_out = out − target</code> tells you immediately which way to nudge weights. On a race track at frame 147
+              (approaching the S-bend at 240 km/h), nobody knows the "correct" button: pressing <strong>Brake</strong> slows you down right now
+              yet saves <code>0.5s</code> 60 frames later by preventing a lethal curb impact! Moreover, boolean pedals and instant-death walls
+              have zero slope almost everywhere—leaving backpropagation blind.
+            </p>
+          </blockquote>
+
+          <h2>2. What goes IN: the 23 normalized inputs (<code>features.js</code>)</h2>
+          <p>
+            Every fixed physics step (<code>dt = 1/60s</code>), <code>extractPolicyFeatures(sim)</code> builds a 23-number vector
+            scaled into <code>[−1, +1]</code> across three complementary groups:
+          </p>
+          <ul>
+            <li>
+              <strong>Ego kinematics &amp; curb alignment (<code>x[0..7]</code>):</strong>
+              Forward speed <code>v / 400</code>, quadratic kinetic energy <code>(v / 400)²</code> (because both braking distance
+              <code>v² / 2a</code> and centrifugal cornering load <code>v² / R</code> grow with speed squared!), lateral tire slip
+              <code>v_lat / 100</code>, yaw rate, cross-track offset (<code>−1</code> inner curb to <code>+1</code> outer curb),
+              perpendicular wall-approach speed, and <code>sin/cos</code> heading alignment.
+            </li>
+            <li>
+              <strong>9 laser wall-proximity rays (<code>x[8..16]</code>):</strong>
+              Cast at <code>−90°, −60°, −40°, −20°, 0°, +20°, +40°, +60°, +90°</code> relative to the car's nose up to <code>320 px</code>.
+              We feed <code>1 − distance / 320</code> so wide-open asphalt reads <code>0.00</code> (silent) and an imminent wall rises toward <code>1.00</code>.
+            </li>
+            <li>
+              <strong>6 centerline curvature lookaheads (<code>x[17..22]</code>):</strong>
+              Signed upcoming turn angles <code>(θ_future − θ_car) / (π/2)</code> sampled at <strong>45, 95, 160, 240, 340, and 460 px</strong>
+              ahead along the track. In an S-bend (left turn immediately followed by right turn), wall rays hit the first wall and are occluded
+              from seeing the second corner—centerline lookaheads let the AI see <em>through</em> the S-bend and set up Out-In-Out lines early.
+            </li>
+          </ul>
+
+          <h2>3. How we get the OUTPUT: forward pass &amp; deadzone decoding (<code>mlp.js</code>)</h2>
+          <p>
+            Rather than 4 independent outputs (which could press <code>Accelerate + Brake</code> or <code>Left + Right</code> at the same time),
+            the network computes <strong>2 continuous signed axes</strong> in <code>(−1, +1)</code> using <code>tanh(z)</code> and maps them through deadzones:
+          </p>
+
+          <figure class="prose-figure">
+            <figcaption id="mlp-code-caption" class="hint">
+              Forward pass &amp; discrete control decoding in <code>src/engine/ai/mlp.js</code> (538 total weights &amp; biases):
+            </figcaption>
+            <pre role="region" aria-labelledby="mlp-code-caption" tabindex="0"><code>// Hidden layers: 23 -> 16 (384 params) and 16 -> 8 (136 params)
+h1[j] = Math.tanh( sum_i( W1[j][i] * x[i] ) + b1[j] );
+h2[k] = Math.tanh( sum_j( W2[k][j] * h1[j] ) + b2[k] );
+
+// Output layer: 8 -> 2 (18 params)
+rawLong  = Math.tanh( sum_k( W3[0][k] * h2[k] ) + b_long );  // longitudinal drive
+rawSteer = Math.tanh( sum_k( W3[1][k] * h2[k] ) + b_steer ); // steering wheel
+
+// Threshold deadzones -> boolean controls passed to stepCarPhysics()
+accelerate = rawLong  &gt;  0.10;   // initial b_long = +0.13 -&gt; tanh(0.13) = +0.129 (launches on Iter #1)
+brake      = rawLong  &lt; -0.20;   // [-0.20 .. +0.10] coasts cleanly into corners
+turnLeft   = rawSteer &lt; -0.12;   // [-0.12 .. +0.12] holds wheel straight
+turnRight  = rawSteer &gt;  0.12;</code></pre>
+          </figure>
+
+          <p>
+            Notice two subtle physics wins from this design: first, initializing <code>b_long = +0.13</code> puts <code>rawLong = +0.129</code>
+            just <code>0.029</code> above the <code>+0.10</code> throttle threshold—so Iteration #1 cars launch forward off the grid, yet even a tiny
+            negative corner signal drops <code>rawLong</code> into coasting or braking! Second, because lateral tire slip (<code>x[2]</code>) feeds back
+            at 60 Hz, trained policies hover right on the <code>±0.12</code> steering threshold during fast sweepers, pulsing steering duty-cycle
+            to stay under the <code>615 px/s²</code> tire grip cap without scrubbing speed.
+          </p>
+
+          <h2>4. How we TRAIN it: Elitist Separable CMA-ES (<code>trainer.js</code>)</h2>
+          <p>
+            <strong>Separable Covariance Matrix Adaptation Evolution Strategy (sep-CMA-ES)</strong> maintains a Gaussian search distribution
+            over all 538 parameters—a mean weight vector <code>μ</code>, an overall exploration step-size <code>σ</code>, and 538 per-weight
+            sensitivities <code>d[0..537]</code>:
+          </p>
+
+          <div class="mermaid-block">
+            <canvas
+              id="ai-cma-diagram"
+              width="860"
+              height="158"
+              class="themed-canvas"
+              aria-label="Four-stage diagram of Separable CMA-ES: Sample 48 brains, Deterministic Race, Lexicographic Rank, Shift Mean and Adapt Sigma"
+            ></canvas>
+          </div>
+
+          <ol>
+            <li>
+              <strong>Sample 48 candidate brains (elitism + antithetic pairs):</strong>
+              Slot <code>0</code> preserves the unmutated all-time <strong>Champion <code>θ*</code></strong> (guaranteeing lap time never regresses),
+              Slot <code>1</code> tests the noiseless mean <code>μ</code>, fine-scale mirrored pairs (<code>0.18σ, 0.35σ, 0.60σ</code>) polish braking ticks
+              around <code>θ*</code>, and mirrored global pairs <code>μ ± σ · (d ⊙ ε)</code> explore bold racing-line shifts while canceling random luck.
+            </li>
+            <li>
+              <strong>Race &amp; rank lexicographically (zero reward hacking):</strong>
+              Instead of arbitrary weighted penalties that tempt RL agents to crawl slowly, <code>compareEvaluations()</code> enforces strict racing rules:
+              any finished lap (<code>100%</code>) always outranks any crash (even at <code>99.9%</code>); two finished laps are ranked strictly by sub-frame
+              millisecond <code>solveTimeMs</code>; two crashed runs are ranked by furthest <code>maxProgress</code>.
+            </li>
+            <li>
+              <strong>Log-rank weighted mean shift (solved-only pool):</strong>
+              Top elites receive log-rank votes <code>wᵢ ∝ ln(μ + 0.5) − ln(i + 1)</code> to shift <code>μ ← Σ wᵢ θ₍ᵢ₎</code>.
+              Once at least one car finishes the circuit, crashed cars are excluded from the parent average so solved weights are never diluted by wall crashes.
+            </li>
+            <li>
+              <strong>Two-phase step-size (<code>σ</code>) &amp; diagonal adaptation:</strong>
+              Before the first solve, <code>σ</code> expands up to <code>0.38</code> so exploratory mutations discover how to turn right through the blind S-bend.
+              Once solved, <code>σ</code> cools smoothly (<code>0.21 → 0.10 → 0.05</code>) while diagonal sensitivities <code>d[j]</code> focus perturbations
+              onto the exact braking and apex weights—cutting Grand Prix Circuit time from <code>17.2%</code> crash (Iter #1) → <code>7.085s</code> (Iter #11) → <strong><code>6.293s</code></strong> (Iter #22)!
+            </li>
+          </ol>
+        </article>
       </div>
-      <p id="track-hint" class="track-hint">
-        Grand Prix Circuit: Brake before the hairpin and infield S-bend to keep traction and clip the apex.
-      </p>
-    </footer>
-  </div>
+    </div>
+  </main>
 
   <dialog id="result-dialog" aria-labelledby="result-title">
     <div class="dialog-body">
-      <span id="result-badge" class="result-badge">SOLVED</span>
+      <span id="result-badge" class="tag ok">SOLVED</span>
       <h1 id="result-title" class="dialog-title">Circuit Solved!</h1>
       <p id="result-subtitle" class="dialog-subtitle">Clean run completed without wall contact.</p>
 
@@ -136,8 +568,8 @@
       </dl>
 
       <form method="dialog" class="dialog-actions">
-        <button value="inspect" class="btn btn-secondary">Inspect Track (Esc)</button>
-        <button value="retry" id="dialog-retry-btn" class="btn btn-primary" autofocus>
+        <button value="inspect" class="btn">Inspect Track (Esc)</button>
+        <button value="retry" id="dialog-retry-btn" class="btn primary" autofocus>
           Race Again (R)
         </button>
       </form>

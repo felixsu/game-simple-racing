@@ -451,7 +451,111 @@ export class RaceRenderer {
     ctx.restore();
   }
 
-  render(track, state, { showSensors = false } = {}) {
+  _drawRacingLines(ctx, racingLine, prevRacingLine) {
+    // Previous best trajectory as subtle dashed reference line
+    if (Array.isArray(prevRacingLine) && prevRacingLine.length > 1) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.24)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath();
+      ctx.moveTo(prevRacingLine[0].x, prevRacingLine[0].y);
+      for (let i = 1; i < prevRacingLine.length; i++) {
+        ctx.lineTo(prevRacingLine[i].x, prevRacingLine[i].y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Active / Champion racing line colored by throttle (emerald), coast (amber), brake (crimson)
+    if (Array.isArray(racingLine) && racingLine.length > 1) {
+      ctx.save();
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      for (let i = 0; i < racingLine.length - 1; i++) {
+        const p0 = racingLine[i];
+        const p1 = racingLine[i + 1];
+        // Guard against wrap-around jump if endless trajectory resets
+        if (Math.hypot(p1.x - p0.x, p1.y - p0.y) > 90) continue;
+
+        if (p0.action === 'brake') {
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.88)';
+        } else if (p0.action === 'coast') {
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.82)';
+        } else {
+          ctx.strokeStyle = 'rgba(16, 185, 129, 0.78)';
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+
+      const endPt = racingLine[racingLine.length - 1];
+      if (endPt && endPt.action === 'crash') {
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(endPt.x - 5, endPt.y - 5);
+        ctx.lineTo(endPt.x + 5, endPt.y + 5);
+        ctx.moveTo(endPt.x + 5, endPt.y - 5);
+        ctx.lineTo(endPt.x - 5, endPt.y + 5);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  _drawGhostSwarm(ctx, ghostCars) {
+    if (!Array.isArray(ghostCars) || ghostCars.length === 0) return;
+
+    const hl = CAR_CONFIG.halfLength;
+    const hw = CAR_CONFIG.halfWidth;
+
+    ctx.save();
+    for (let i = 0; i < ghostCars.length; i++) {
+      const g = ghostCars[i];
+      if (g.isLeader) continue; // Primary car renderer draws the leader on top
+
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.rotate(g.heading);
+
+      if (g.status === 'crashed') {
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.3)';
+      } else if (g.isChampionSeed) {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.34)';
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+      } else {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.38)';
+      }
+
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.roundRect(-hl, -hw, hl * 2, hw * 2, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Nose direction indicator
+      ctx.fillStyle = g.status === 'crashed' ? 'rgba(252, 165, 165, 0.25)' : 'rgba(248, 250, 252, 0.45)';
+      ctx.fillRect(hl * 0.25, -1.3, hl * 0.6, 2.6);
+
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  render(
+    track,
+    state,
+    { showSensors = false, ghostCars = null, racingLine = null, prevRacingLine = null } = {}
+  ) {
     const W = track.worldWidth;
     const H = track.worldHeight;
 
@@ -469,6 +573,14 @@ export class RaceRenderer {
     ctx.drawImage(this.skidCanvas, 0, 0);
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    if (racingLine || prevRacingLine) {
+      this._drawRacingLines(ctx, racingLine, prevRacingLine);
+    }
+
+    if (ghostCars) {
+      this._drawGhostSwarm(ctx, ghostCars);
+    }
 
     if (showSensors) {
       this._drawSensorRays(ctx, state);

@@ -45,6 +45,7 @@ function setSecurityHeaders(res, nonce = null) {
   const csp = [
     "default-src 'self'",
     scriptDirective,
+    "worker-src 'self'",
     "style-src 'self'",
     "img-src 'self' data:",
     "font-src 'self'",

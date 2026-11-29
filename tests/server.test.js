@@ -27,12 +27,25 @@ test('GET / serves index.html with per-request CSP nonce and hardened security h
     assert.match(res1.headers.get('permissions-policy') || '', /camera=\(\)/);
 
     const csp1 = res1.headers.get('content-security-policy') || '';
+    assert.match(csp1, /worker-src 'self'/, 'CSP must allow same-origin AI Web Worker');
     const nonceMatch1 = csp1.match(/'nonce-([^']+)'/);
     assert.ok(nonceMatch1, `Expected CSP nonce in header: ${csp1}`);
     const html1 = await res1.text();
+    const scriptTags = html1.match(/<script\b[^>]*>/g) || [];
+    assert.equal(scriptTags.length, 2, 'Expected FOUC theme script + main module script');
+    for (const tag of scriptTags) {
+      assert.ok(
+        tag.includes(`nonce="${nonceMatch1[1]}"`),
+        `Every HTML script tag must carry matching per-request CSP nonce: ${tag}`
+      );
+    }
     assert.ok(
-      html1.includes(`nonce="${nonceMatch1[1]}"`),
-      'HTML script tag must carry matching per-request CSP nonce'
+      html1.includes('<meta name="color-scheme" content="light dark">'),
+      'HTML head must declare light dark color-scheme support'
+    );
+    assert.ok(
+      html1.includes('role="tablist"'),
+      'Topbar must expose accessible tablist navigation'
     );
     assert.ok(!html1.includes('{{CSP_NONCE}}'), 'Template placeholder must be replaced');
 
@@ -47,7 +60,17 @@ test('GET / serves index.html with per-request CSP nonce and hardened security h
 
 test('Shared simulation engine and frontend ES modules are served with text/javascript MIME type', async () => {
   await withTestServer(async (baseUrl) => {
-    for (const route of ['/engine/simulation.js', '/engine/tracks.js', '/js/main.js', '/styles.css']) {
+    for (const route of [
+      '/engine/simulation.js',
+      '/engine/tracks.js',
+      '/engine/ai/trainer.js',
+      '/engine/ai/mlp.js',
+      '/js/main.js',
+      '/js/ai-worker.js',
+      '/js/ai-chart.js',
+      '/js/ai-theory.js',
+      '/styles.css',
+    ]) {
       const res = await fetch(`${baseUrl}${route}`);
       assert.equal(res.status, 200, `Expected 200 for ${route}`);
       const expectedMime = route.endsWith('.css') ? /^text\/css/ : /^text\/javascript/;
